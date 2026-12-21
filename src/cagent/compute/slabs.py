@@ -1,4 +1,4 @@
-"""Pure helpers for slab tax and surcharge with marginal relief."""
+"""Pure helpers for slab tax and surcharge."""
 
 from decimal import Decimal
 
@@ -21,25 +21,21 @@ def slab_tax(income: Decimal, bands: list[dict]) -> Decimal:
     return tax
 
 
-def surcharge_with_marginal_relief(
-    income: Decimal, tax: Decimal, brackets: list[dict], tax_at: "callable[[Decimal], Decimal]"
-) -> tuple[Decimal, Decimal]:
-    """Return (surcharge, marginal_relief).
+def basic_exemption(bands: list[dict]) -> Decimal:
+    """Upper bound of the leading nil-rate band (the basic exemption limit)."""
+    first = bands[0]
+    return D(first["upto"]) if first["rate"] == 0 and first["upto"] is not None else ZERO
 
-    brackets: [{above: threshold, rate: percent}] ascending. tax_at(x) gives income-tax on income x,
-    used to apply marginal relief: tax + surcharge may not exceed the tax + surcharge payable at the
-    threshold by more than the income above the threshold.
-    """
+
+def surcharge_bracket(income: Decimal, brackets: list[dict]) -> tuple[Decimal, Decimal | None]:
+    """(rate percent, threshold) for income; brackets apply when income *exceeds* 'above'."""
     applicable = [b for b in brackets if income > D(b["above"])]
     if not applicable:
-        return ZERO, ZERO
-    bracket = applicable[-1]
-    surcharge = tax * D(bracket["rate"]) / 100
+        return ZERO, None
+    b = applicable[-1]
+    return D(b["rate"]), D(b["above"])
 
-    threshold = D(bracket["above"])
-    lower = [b for b in brackets if D(b["above"]) < threshold]
-    rate_at_threshold = D(lower[-1]["rate"]) if lower else ZERO
-    tax_th = tax_at(threshold)
-    cap = tax_th + tax_th * rate_at_threshold / 100 + (income - threshold)
-    relief = max(ZERO, tax + surcharge - cap)
-    return surcharge - relief, relief
+
+def surcharge(normal_tax: Decimal, special_tax: Decimal, rate: Decimal, special_cap: Decimal) -> Decimal:
+    """Surcharge with the special-rate component capped (e.g. 15% on 111A/112/112A tax)."""
+    return normal_tax * rate / 100 + special_tax * min(rate, special_cap) / 100

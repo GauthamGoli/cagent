@@ -17,20 +17,41 @@ Design doc: https://claude.ai/artifact/FmSzB3uwwjfz8GJpayWeYq
 - **Two Acts side by side.** Periods up to FY 2025-26 run under the Income-tax Act, 1961; periods
   from 1 April 2026 run under the Income-tax Act, 2025. The period decides which rules load.
 
-## Status: phase 1 (foundation)
+## Status
 
 | Area | State |
 | --- | --- |
 | Rules registry with versioning, Act tagging and 1961→2025 concordance | Done |
 | Rule data for FY 2025-26 (AY 2026-27), individuals | Done, not yet CA-reviewed |
 | Rule data for tax year 2026-27 (2025 Act) | Not started; computing it raises `RuleNotFound` |
-| Individual computation: salary (HRA, standard deduction, professional tax), one or more house properties, other sources, Chapter VI-A, slabs, 87A rebate with marginal relief, surcharge with marginal relief, cess, credits | Done, both regimes, with regime recommendation |
-| ITR-1 eligibility checks | Basic |
-| Capital gains, ITR JSON generation, AIS reconciliation | Phase 2 |
-| Core data model (tenants, entities, documents, extractions, facts, runs, traces, approvals, events) | Done (SQLAlchemy); Alembic migrations to follow |
-| API: `POST /compute/individual`, `POST /entities/{id}/runs` | Done |
+| Salary (HRA, standard deduction, professional tax), house property, other sources, Chapter VI-A | Done, both regimes |
+| Capital gains: 111A, 112A (with the 1.25 lakh exemption), 112, other STCG | Done; losses and the 20%-with-indexation property option not yet |
+| Unused basic exemption against special-rate gains, 87A limits on special-rate tax, 15% surcharge cap | Done |
+| Slabs, 87A rebate with marginal relief, surcharge with marginal relief, cess | Done |
+| Interest u/s 234A, 234B, 234C and fee u/s 234F | Done (234C capital-gains timing relief not applied) |
+| ITR-1 JSON for AY 2026-27, validated against the official schema (V1.1) | Done; Schedules 80C/80D detail and loan details for 24(b) to follow |
+| ITR-2 JSON | Schema downloaded; builder not started |
+| Form 16 reading with Claude, plus deterministic checks | Done (needs `ANTHROPIC_API_KEY` or `ant auth login`) |
+| AIS reconciliation | Engine done on a normalised CSV; parser for the portal's AIS file to be fitted to a real file |
+| Core data model and API (`/compute/individual`, `/returns/itr1`, `/reconcile/ais`) | Done |
 
-## Run it
+## Try it on your own numbers
+
+```bash
+uv venv && uv pip install -e '.[dev]'
+cagent compute examples/facts.json            # both regimes; add --trace for every step
+cagent itr1 examples/facts.json examples/profile.json -o itr1.json
+cagent ais examples/facts.json examples/ais.csv
+cagent form16 path/to/form16.pdf              # reads the PDF with Claude
+```
+
+Copy the files in `examples/` and replace the numbers with yours. Amounts are rupees, as strings.
+Set `filing_date` in the facts file to compute late-filing interest and fee.
+
+Before uploading a generated ITR-1, check it in the department's offline utility: the JSON
+carries a placeholder software ID (`--software-id`), and Schedules 80C/80D detail is not filled in.
+
+## Run the API
 
 ```bash
 uv venv && uv pip install -e '.[dev]'

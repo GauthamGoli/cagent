@@ -9,7 +9,16 @@ from decimal import Decimal
 import pytest
 
 from cagent.compute.packs.individual import Regime, compute_individual, compute_regime
-from cagent.facts import Deductions, HouseProperty, IndividualFacts, PropertyUse, Salary, TaxPaid
+from cagent.facts import (
+    Deductions,
+    Deductor,
+    HouseProperty,
+    IndividualFacts,
+    PropertyUse,
+    Salary,
+    SalaryTDS,
+    TaxPaid,
+)
 from cagent.periods import Period
 from cagent.rules import default_registry
 
@@ -122,7 +131,7 @@ def test_let_out_property():
 
 
 def test_refund_and_regime_recommendation():
-    f = salaried(1_500_000, tax_paid=TaxPaid(tds_salary=120_000))
+    f = salaried(1_500_000, tax_paid=TaxPaid(salary_tds=[SalaryTDS(employer=Deductor(tan="BLRA12345B", name="Acme"), income_chargeable=1_425_000, tds=120_000)]))
     result = compute_individual(f, FY, RULES)
     assert result.recommended is Regime.NEW
     assert result.new.net_payable == Decimal(-22_500)

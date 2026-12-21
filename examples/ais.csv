@@ -1,0 +1,4 @@
+category,source_name,source_id,amount,tds
+salary,Acme Pvt Ltd,BLRA12345B,1800000,150000
+savings_interest,HDFC Bank,,14500,
+deposit_interest,SBI,MUMS12345C,30000,3000

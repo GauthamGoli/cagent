@@ -273,3 +273,119 @@ rules:
         source: Rule 12, Income-tax Rules 1962, as amended for AY 2026-27
         reviewed: false
         params: {max_total_income: 5000000, max_agricultural_income: 5000, max_house_properties: 1}
+
+  - id: cg.stcg_111a
+    title: Short-term gains on listed equity, equity funds and business trust units (STT paid)
+    section: "111A"
+    versions:
+      - version: 1
+        effective_from: 2025-04-01
+        effective_to: 2026-03-31
+        source: Section 111A as amended by Finance (No. 2) Act 2024 (transfers on or after 23 Jul 2024)
+        reviewed: false
+        params: {rate: 20}
+
+  - id: cg.ltcg_112a
+    title: Long-term gains on listed equity, equity funds and business trust units (STT paid)
+    section: "112A"
+    versions:
+      - version: 1
+        effective_from: 2025-04-01
+        effective_to: 2026-03-31
+        source: Section 112A as amended by Finance (No. 2) Act 2024
+        reviewed: false
+        params: {rate: "12.5", exemption: 125000}
+
+  - id: cg.ltcg_112
+    title: Other long-term capital gains
+    section: "112"
+    versions:
+      - version: 1
+        effective_from: 2025-04-01
+        effective_to: 2026-03-31
+        source: Section 112(1) as amended by Finance (No. 2) Act 2024
+        reviewed: false
+        # Rate without indexation. The 20%-with-indexation option for land or buildings bought
+        # before 23 Jul 2024 by resident individuals/HUFs is not modelled yet.
+        params: {rate: "12.5"}
+
+  - id: cg.special_rate_reliefs
+    title: Unused basic exemption, rebate and surcharge rules for special-rate income
+    section: "111A/112/112A provisos; 87A; First Schedule"
+    versions:
+      - version: 1
+        effective_from: 2025-04-01
+        effective_to: 2026-03-31
+        source: Provisos to 111A(1), 112(1) and 112A(2); proviso to 87A (Finance Act 2025); First Schedule surcharge cap
+        reviewed: false
+        params:
+          # Residents may set unused basic exemption against special-rate gains.
+          basic_exemption_shortfall_for_residents: true
+          # 87A rebate is not allowed on tax on 112A gains (old regime) or on any special-rate income (new regime).
+          rebate_excludes_old: [ltcg_112a]
+          rebate_excludes_new: [stcg_111a, ltcg_112a, ltcg_112]
+          surcharge_cap_on_special: 15
+
+  - id: return.due_dates
+    title: Return due dates, AY 2026-27
+    section: "139(1), 139(4), 139(5)"
+    versions:
+      - version: 1
+        effective_from: 2025-04-01
+        effective_to: 2026-03-31
+        source: Section 139; ITR-1 schema AY 2026-27 (ItrFilingDueDate 2026-07-31)
+        reviewed: false
+        params: {non_audit: "2026-07-31", belated_and_revised_last: "2026-12-31"}
+
+  - id: interest.234a
+    title: Interest for default in furnishing return
+    section: "234A"
+    versions:
+      - version: 1
+        effective_from: 2025-04-01
+        effective_to: 2026-03-31
+        source: Section 234A; Rule 119A (base rounded down to 100, part month as full month)
+        reviewed: false
+        params: {rate_per_month: 1, round_base_down_to: 100}
+
+  - id: interest.234b
+    title: Interest for default in payment of advance tax
+    section: "234B"
+    versions:
+      - version: 1
+        effective_from: 2025-04-01
+        effective_to: 2026-03-31
+        source: Section 234B; sections 208 and 211; Rule 119A
+        reviewed: false
+        params: {rate_per_month: 1, min_assessed_tax: 10000, paid_pct_threshold: 90, round_base_down_to: 100}
+
+  - id: interest.234c
+    title: Interest for deferment of advance tax
+    section: "234C"
+    versions:
+      - version: 1
+        effective_from: 2025-04-01
+        effective_to: 2026-03-31
+        source: Section 234C(1)(b); section 211; Rule 119A
+        reviewed: false
+        params:
+          rate_per_month: 1
+          min_assessed_tax: 10000
+          round_base_down_to: 100
+          # due: MM-DD in the financial year; pct: cumulative instalment; safe_pct: no interest if paid at least this
+          instalments:
+            - {due: "06-15", pct: 15, safe_pct: 12, months: 3}
+            - {due: "09-15", pct: 45, safe_pct: 36, months: 3}
+            - {due: "12-15", pct: 75, safe_pct: null, months: 3}
+            - {due: "03-15", pct: 100, safe_pct: null, months: 1}
+
+  - id: fee.234f
+    title: Fee for late filing of return
+    section: "234F"
+    versions:
+      - version: 1
+        effective_from: 2025-04-01
+        effective_to: 2026-03-31
+        source: Section 234F
+        reviewed: false
+        params: {fee: 5000, reduced_fee: 1000, reduced_if_income_upto: 500000}

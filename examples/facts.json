@@ -1,0 +1,18 @@
+{
+  "date_of_birth": "1990-06-15",
+  "salary": {
+    "gross_salary": "1800000",
+    "basic_plus_da": "900000",
+    "hra_received": "360000",
+    "rent_paid": "420000",
+    "rented_city": "Bengaluru",
+    "professional_tax": "2400"
+  },
+  "other_sources": {"savings_interest": "12000", "deposit_interest": "30000"},
+  "deductions": {"sec_80c": "150000", "health_premium_self_family": "20000"},
+  "tax_paid": {
+    "salary_tds": [
+      {"employer": {"tan": "BLRA12345B", "name": "Acme Pvt Ltd"}, "income_chargeable": "1722600", "tds": "150000"}
+    ]
+  }
+}

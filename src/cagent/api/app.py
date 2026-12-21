@@ -8,14 +8,27 @@ from cagent import __version__
 from cagent.compute.packs.individual import compute_individual
 from cagent.compute.runs import result_to_dict, save_run
 from cagent.db.models import Entity
-from cagent.facts import IndividualFacts
+from cagent.facts import IndividualFacts, TaxpayerProfile
 from cagent.periods import Period
+from cagent.reconcile.ais import AISEntry, reconcile
+from cagent.returns.itr1 import build_itr1
 from cagent.rules import RuleNotFound, default_registry
 
 
 class ComputeRequest(BaseModel):
     fy_start_year: int
     facts: IndividualFacts
+
+
+class ITR1Request(BaseModel):
+    facts: IndividualFacts
+    profile: TaxpayerProfile
+    regime: str | None = None
+
+
+class AISRequest(BaseModel):
+    facts: IndividualFacts
+    ais: list[AISEntry]
 
 
 def create_app(session_factory=None) -> FastAPI:
@@ -42,6 +55,37 @@ def create_app(session_factory=None) -> FastAPI:
         except RuleNotFound as e:
             raise HTTPException(422, str(e)) from e
         return result_to_dict(result)
+
+    @app.post("/returns/itr1")
+    def itr1(req: ITR1Request):
+        """Build an ITR-1 JSON for AY 2026-27 and validate it against the official schema."""
+        from cagent.compute.packs.individual import Regime
+
+        result = compute_individual(req.facts, Period.financial_year(2025), default_registry())
+        draft = build_itr1(req.facts, req.profile, result, Regime(req.regime) if req.regime else None)
+        return {
+            "regime": draft.regime.value,
+            "valid": draft.valid,
+            "schema_errors": draft.schema_errors,
+            "warnings": draft.warnings,
+            "itr": draft.payload,
+        }
+
+    @app.post("/reconcile/ais")
+    def ais(req: AISRequest):
+        return {
+            "mismatches": [
+                {
+                    "area": m.area,
+                    "reported": str(m.reported),
+                    "per_ais": str(m.per_ais),
+                    "difference": str(m.difference),
+                    "severity": m.severity.value,
+                    "suggestion": m.suggestion,
+                }
+                for m in reconcile(req.facts, req.ais)
+            ]
+        }
 
     @app.post("/entities/{entity_id}/runs")
     def run_and_save(entity_id: str, req: ComputeRequest, session: Session = Depends(get_session)):

@@ -52,3 +52,16 @@ def test_run_is_persisted_with_trace():
         assert run.act == "IT1961"
         assert "slabs.new_regime@v1 (IT1961 s.115BAC(1A))" in run.rule_versions
         assert s.scalars(select(TraceRow).where(TraceRow.run_id == run.id)).first() is not None
+
+
+def test_itr1_endpoint_returns_valid_return():
+    import json
+    from pathlib import Path
+
+    client, _, _ = make_client()
+    ex = Path(__file__).parent.parent / "examples"
+    body = {"facts": json.loads((ex / "facts.json").read_text()),
+            "profile": json.loads((ex / "profile.json").read_text())}
+    r = client.post("/returns/itr1", json=body)
+    assert r.status_code == 200
+    assert r.json()["valid"] is True

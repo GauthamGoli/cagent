@@ -1,0 +1,13 @@
+{
+  "pan": "ABCPE1234F",
+  "first_name": "Test",
+  "last_name": "Person",
+  "father_name": "Father Person",
+  "employer_category": "OTH",
+  "address": {
+    "flat_door": "12", "area": "Indiranagar", "city": "Bengaluru", "state_code": "15",
+    "pin_code": 560038, "mobile": 9876543210, "email": "test@example.com"
+  },
+  "bank_accounts": [{"ifsc": "HDFC0000001", "bank_name": "HDFC Bank", "account_no": "50100012345678"}],
+  "place": "Bengaluru"
+}
