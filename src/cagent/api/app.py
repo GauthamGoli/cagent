@@ -15,6 +15,7 @@ from cagent.agent.uploads import Upload, UploadError, to_attachment
 from cagent.compute.packs.individual import compute_individual
 from cagent.compute.runs import result_to_dict, save_run
 from cagent.db.models import Entity
+from cagent.env import load_env
 from cagent.facts import IndividualFacts, TaxpayerProfile
 from cagent.periods import Period
 from cagent.reconcile.ais import AISEntry, reconcile
@@ -172,4 +173,5 @@ def create_app(session_factory=None, store: CaseStore | None = None, agent: CAAg
     return app
 
 
+load_env()
 app = create_app()

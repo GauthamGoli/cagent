@@ -40,13 +40,14 @@ Design doc: https://claude.ai/artifact/FmSzB3uwwjfz8GJpayWeYq
 
 ```bash
 uv venv && uv pip install -e '.[dev]'
-export OPENROUTER_API_KEY=...   # from openrouter.ai/keys
+cp .env.example .env            # then put your key from openrouter.ai/keys in OPENROUTER_API_KEY
 cagent ui                       # uses google/gemini-4-neon on OpenRouter
 ```
 
 Pick another model with `cagent ui --model <openrouter model id>`, or use Claude directly with
 `cagent ui --provider claude` (after `ant auth login` or setting `ANTHROPIC_API_KEY`). The same
-settings work as environment variables: `CAGENT_PROVIDER`, `CAGENT_MODEL`.
+settings can go in `.env` (`CAGENT_PROVIDER`, `CAGENT_MODEL`); anything already exported in your
+shell takes precedence over the file.
 
 This opens a chat in your browser. Send your Form 16 (and AIS or Form 26AS if you have them) and
 answer a few questions. The model reads the documents and asks the questions; every figure it quotes

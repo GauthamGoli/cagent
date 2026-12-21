@@ -97,6 +97,9 @@ def cmd_ui(a) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
+    from cagent.env import load_env
+
+    load_env()
     p = argparse.ArgumentParser(prog="cagent")
     sub = p.add_subparsers(required=True)
 
