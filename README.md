@@ -33,24 +33,28 @@ Design doc: https://claude.ai/artifact/FmSzB3uwwjfz8GJpayWeYq
 | ITR-2 JSON | Schema downloaded; builder not started |
 | Form 16 reading with Claude, plus deterministic checks | Done (needs `ANTHROPIC_API_KEY` or `ant auth login`) |
 | AIS reconciliation | Engine done on a normalised CSV; parser for the portal's AIS file to be fitted to a real file |
-| Chat with your CA (`cagent ui`): Claude talks to you, reads your documents and calls the engine | Done; first version |
+| Chat with your CA (`cagent ui`): the model talks to you, reads your documents and calls the engine | Done; first version. OpenRouter (default `google/gemini-4-neon`) or Claude |
 | Core data model and API (`/compute/individual`, `/returns/itr1`, `/reconcile/ais`) | Done |
 
 ## Talk to your CA
 
 ```bash
 uv venv && uv pip install -e '.[dev]'
-ant auth login        # or: export ANTHROPIC_API_KEY=...
-cagent ui
+export OPENROUTER_API_KEY=...   # from openrouter.ai/keys
+cagent ui                       # uses google/gemini-4-neon on OpenRouter
 ```
 
+Pick another model with `cagent ui --model <openrouter model id>`, or use Claude directly with
+`cagent ui --provider claude` (after `ant auth login` or setting `ANTHROPIC_API_KEY`). The same
+settings work as environment variables: `CAGENT_PROVIDER`, `CAGENT_MODEL`.
+
 This opens a chat in your browser. Send your Form 16 (and AIS or Form 26AS if you have them) and
-answer a few questions. Claude reads the documents and asks the questions; every figure it quotes
+answer a few questions. The model reads the documents and asks the questions; every figure it quotes
 comes from the deterministic engine through a tool, never from the model's own arithmetic. The
 panel on the right shows what is on file, both regimes, and the ITR-1 download once it's ready.
 
 Conversations are saved under `~/.cagent/cases/` (set `CAGENT_HOME` to move them). Your documents
-are sent to the Claude API to be read and nowhere else. Password-protected PDFs (the AIS PDF is one)
+are sent to the model provider you chose (OpenRouter and the model's host, or Anthropic) to be read. Password-protected PDFs (the AIS PDF is one)
 need to be saved without a password first. Prefer filling in everything yourself? Open `/form`.
 
 ## Try it on the command line

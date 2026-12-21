@@ -79,11 +79,16 @@ def cmd_ais(a) -> int:
 
 
 def cmd_ui(a) -> int:
+    import os
     import threading
     import webbrowser
 
     import uvicorn
 
+    if a.provider:
+        os.environ["CAGENT_PROVIDER"] = a.provider
+    if a.model:
+        os.environ["CAGENT_MODEL"] = a.model
     url = f"http://127.0.0.1:{a.port}/"
     threading.Timer(1.0, lambda: webbrowser.open(url)).start()
     print(f"CAgent is running at {url} (Ctrl+C to stop)")
@@ -120,6 +125,8 @@ def main(argv: list[str] | None = None) -> int:
 
     u = sub.add_parser("ui", help="Open the web page in your browser")
     u.add_argument("--port", type=int, default=8000)
+    u.add_argument("--provider", choices=["openrouter", "claude"], help="Model provider (default openrouter)")
+    u.add_argument("--model", help="Model ID (default google/gemini-4-neon on OpenRouter)")
     u.set_defaults(fn=cmd_ui)
 
     a = p.parse_args(argv)

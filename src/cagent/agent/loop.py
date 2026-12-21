@@ -1,17 +1,16 @@
-"""The conversation loop: stream Claude's reply, run the tools it asks for, repeat until it answers."""
+"""The conversation loop: get the model's reply, run the tools it asks for, repeat until it answers."""
 
 from __future__ import annotations
 
 import json
 from collections.abc import Iterator
 from datetime import date
-from typing import Any
 
+from cagent.agent.backends import BackendError, make_backend
 from cagent.agent.case import Case
-from cagent.agent.prompt import system_blocks
-from cagent.agent.tools import TOOLS, run_tool
+from cagent.agent.prompt import system_text
+from cagent.agent.tools import run_tool
 
-MODEL = "claude-opus-5-5"
 MAX_TOOL_ROUNDS = 12
 
 STATUS = {
@@ -21,11 +20,6 @@ STATUS = {
     "prepare_itr1": "Preparing your ITR-1",
 }
 
-NO_CREDENTIALS = (
-    "I can't reach Claude from this computer yet. In a terminal, run `ant auth login` "
-    "(or set ANTHROPIC_API_KEY), then restart `cagent ui`."
-)
-
 
 def panel(case: Case) -> dict:
     """What the side panel shows: the facts on file, the last computation, and the return."""
@@ -33,130 +27,95 @@ def panel(case: Case) -> dict:
             "itr1_ready": case.itr1 is not None}
 
 
-def _dump(block: Any) -> dict:
-    return block.model_dump(mode="json", exclude_none=True)
-
-
 class CAAgent:
-    def __init__(self, client=None, model: str = MODEL, today: date | None = None) -> None:
-        self._client = client
-        self.model = model
+    def __init__(self, backend=None, today: date | None = None) -> None:
+        self._backend = backend
         self.today = today
 
     @property
-    def client(self):
-        if self._client is None:
-            import anthropic
+    def backend(self):
+        if self._backend is None:
+            self._backend = make_backend()
+        return self._backend
 
-            self._client = anthropic.Anthropic()
-        return self._client
-
-    def _stream(self, case: Case):
-        return self.client.beta.messages.stream(
-            model=self.model,
-            max_tokens=16000,
-            system=system_blocks(self.today or date.today()),
-            tools=TOOLS,
-            messages=case.messages,
-            output_config={"effort": "medium"},
-            cache_control={"type": "ephemeral"},
-            betas=["server-side-fallback-2026-07-01"],
-            fallbacks="default",
-        )
+    def _start_message(self, case: Case, text: str) -> str:
+        """If the case was started with another provider, carry the file over in words."""
+        key = f"{self.backend.name}:{self.backend.model}"
+        if case.backend == key:
+            return text
+        carried = ""
+        if case.messages and (case.facts or case.profile):
+            carried = ("[Note for the CA: we switched systems mid-conversation. The client's file so far: "
+                       + json.dumps({"facts": case.facts, "profile_fields": sorted(case.profile)}) + "]\n\n")
+        case.messages = []
+        case.backend = key
+        return carried + text
 
     def turn(
         self, case: Case, text: str, attachments: list[dict] | None = None, names: list[str] | None = None
     ) -> Iterator[dict]:
         """Run one client message to completion, yielding events for the chat page.
 
-        attachments: content blocks (document/image/text) built from the client's uploads.
+        attachments: provider-neutral attachments from uploads.to_attachment.
         """
-        files = names or [a.get("title") or a["type"] for a in attachments or []]
-        content = [*(attachments or []), {"type": "text", "text": text or "(see attached)"}]
-        case.messages.append({"role": "user", "content": content})
+        backend = self.backend
+        case.transcript.append({"role": "user", "text": text, "files": names or []})
+        prompt = self._start_message(case, text)
+        case.messages.append(backend.user_message(prompt, attachments or []))
         start = len(case.messages)
-        case.transcript.append({"role": "user", "text": text, "files": files})
+        system = system_text(self.today or date.today())
         reply: list[str] = []
 
         try:
             for _ in range(MAX_TOOL_ROUNDS):
                 yield {"t": "status", "v": "Thinking"}
+                call = backend.call(system, case.messages)
                 parts: list[str] = []
-                json_retries = 0
                 while True:
                     try:
-                        with self._stream(case) as stream:
-                            for event in stream:
-                                if event.type == "text":
-                                    parts.append(event.text)
-                                    yield {"t": "text", "v": event.text}
-                            final = stream.get_final_message()
+                        delta = next(call)
+                    except StopIteration as done:
+                        result = done.value
                         break
-                    except ValueError:  # tool input JSON the SDK could not parse; re-ask (bounded)
-                        json_retries += 1
-                        if json_retries > 2:
-                            raise
-                        parts = []
-                        yield {"t": "reset"}
+                    parts.append(delta)
+                    yield {"t": "text", "v": delta}
 
-                if final.stop_reason == "refusal":
+                if result.stop == "refusal":
                     del case.messages[start - 1:]  # drop the declined turn so the conversation stays valid
                     msg = "I can't help with that one. Could you put it another way?"
                     reply = [msg]
                     yield {"t": "text", "v": msg}
                     break
 
-                tool_uses = [b for b in final.content if b.type == "tool_use"]
-                if final.stop_reason == "max_tokens":
-                    # A cut-off tool call can't be run; keep the text and stop here.
-                    kept = [b for b in final.content if b.type != "tool_use"]
-                    case.messages.append({"role": "assistant", "content": [_dump(b) for b in kept] or
-                                          [{"type": "text", "text": "…"}]})
-                    reply.append("".join(parts))
-                    break
-
-                case.messages.append({"role": "assistant", "content": [_dump(b) for b in final.content]})
-                if "".join(parts).strip():
-                    reply.append("".join(parts))
-                if not tool_uses:
+                case.messages.append(result.message)
+                if result.text.strip():
+                    reply.append(result.text)
+                if result.stop != "tool":
                     break
 
                 results = []
-                for b in tool_uses:
-                    yield {"t": "status", "v": STATUS.get(b.name, b.name)}
-                    args = b.input if isinstance(b.input, dict) else {}
-                    out, is_error = run_tool(case, b.name, args)
-                    results.append({"type": "tool_result", "tool_use_id": b.id,
-                                    "content": json.dumps(out, default=str), "is_error": is_error})
-                case.messages.append({"role": "user", "content": results})
+                for c in result.tool_calls:
+                    yield {"t": "status", "v": STATUS.get(c.name, c.name)}
+                    out, is_error = run_tool(case, c.name, c.args)
+                    results.append((c, out, is_error))
+                case.messages.extend(backend.tool_results(results))
                 yield {"t": "case", "v": panel(case)}
                 if parts:
                     yield {"t": "text", "v": "\n\n"}
             else:
                 reply.append("I've stopped here to check in with you. Shall I carry on?")
-        except Exception as e:  # noqa: BLE001 - show API and credential problems in the chat
-            msg = _friendly(e)
+        except BackendError as e:
+            reply.append(str(e))
+            yield {"t": "error", "v": str(e)}
+            if len(case.messages) == start:  # nothing happened yet: forget the message so a retry is clean
+                case.messages.pop()
+        except Exception as e:  # noqa: BLE001 - show unexpected problems in the chat, not a dead page
+            msg = f"Something went wrong on my side: {type(e).__name__}: {e}"
             reply.append(msg)
             yield {"t": "error", "v": msg}
-            if len(case.messages) == start:  # nothing happened yet: forget the message so a retry is clean
+            if len(case.messages) == start:
                 case.messages.pop()
 
         case.transcript.append({"role": "assistant", "text": "\n\n".join(r for r in reply if r.strip())})
         yield {"t": "case", "v": panel(case)}
         yield {"t": "done"}
-
-
-def _friendly(e: Exception) -> str:
-    try:
-        import anthropic
-    except ImportError:
-        return "The Claude SDK isn't installed. Run `uv pip install -e '.[llm]'` and restart."
-    if isinstance(e, anthropic.AuthenticationError | anthropic.PermissionDeniedError) or (
-        isinstance(e, TypeError) and "auth" in str(e).lower()
-    ):
-        return NO_CREDENTIALS
-    if isinstance(e, anthropic.RateLimitError | anthropic.InternalServerError | anthropic.APIConnectionError):
-        return "I couldn't reach Claude just now. Please try again in a minute."
-    if isinstance(e, anthropic.APIStatusError):
-        return f"Claude returned an error ({e.status_code}): {e.message}"
-    return f"Something went wrong on my side: {e}"

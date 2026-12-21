@@ -37,6 +37,7 @@ class Case:
     transcript: list[dict] = field(default_factory=list)  # what the chat page shows
     summary: dict | None = None  # last computation, for the side panel
     itr1: dict | None = None  # last ITR-1 draft payload
+    backend: str | None = None  # provider:model the stored messages belong to
 
     def to_json(self) -> dict[str, Any]:
         return self.__dict__.copy()

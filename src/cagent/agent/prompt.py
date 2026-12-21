@@ -68,3 +68,7 @@ def system_blocks(today: date) -> list[dict]:
         {"type": "text", "text": SCHEMAS.format(facts=_schema(IndividualFacts), profile=_schema(TaxpayerProfile))},
         {"type": "text", "text": PERSONA.format(today=today.isoformat())},
     ]
+
+
+def system_text(today: date) -> str:
+    return "\n\n".join(b["text"] for b in system_blocks(today))

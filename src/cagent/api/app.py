@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 from cagent import __version__
 from cagent.agent.case import CaseStore
 from cagent.agent.loop import CAAgent, panel
-from cagent.agent.uploads import Upload, UploadError, to_block
+from cagent.agent.uploads import Upload, UploadError, to_attachment
 from cagent.compute.packs.individual import compute_individual
 from cagent.compute.runs import result_to_dict, save_run
 from cagent.db.models import Entity
@@ -88,7 +88,7 @@ def create_app(session_factory=None, store: CaseStore | None = None, agent: CAAg
     def send(case_id: str, msg: ChatMessage):
         case = load(case_id)
         try:
-            blocks = [to_block(f) for f in msg.files]
+            blocks = [to_attachment(f) for f in msg.files]
         except UploadError as e:
             raise HTTPException(422, str(e)) from e
         if not msg.text.strip() and not blocks:

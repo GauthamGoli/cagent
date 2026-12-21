@@ -20,7 +20,11 @@ class UploadError(ValueError):
     pass
 
 
-def to_block(u: Upload) -> dict:
+def to_attachment(u: Upload) -> dict:
+    """Check an upload and return a provider-neutral attachment: {kind, name, media_type, data}.
+
+    kind is pdf or image (data stays base64) or text (data is the decoded text).
+    """
     try:
         raw = base64.b64decode(u.data, validate=True)
     except binascii.Error as e:
@@ -36,15 +40,13 @@ def to_block(u: Upload) -> dict:
                 f"{u.name} is password protected. Open it, print or save it as a new PDF without a "
                 "password, and send that instead."
             )
-        return {"type": "document", "title": u.name,
-                "source": {"type": "base64", "media_type": "application/pdf", "data": u.data}}
+        return {"kind": "pdf", "name": u.name, "media_type": "application/pdf", "data": u.data}
     if u.type in IMAGE_TYPES:
-        return {"type": "image", "source": {"type": "base64", "media_type": u.type, "data": u.data}}
+        return {"kind": "image", "name": u.name, "media_type": u.type, "data": u.data}
     if u.type.startswith("text/") or name.endswith(TEXT_SUFFIXES):
         try:
             text = raw.decode("utf-8-sig")
         except UnicodeDecodeError as e:
             raise UploadError(f"{u.name} isn't readable text") from e
-        return {"type": "document", "title": u.name,
-                "source": {"type": "text", "media_type": "text/plain", "data": text}}
+        return {"kind": "text", "name": u.name, "media_type": "text/plain", "data": text}
     raise UploadError(f"I can read PDFs, photos (PNG/JPEG) and CSV or text files. {u.name} is none of those.")
