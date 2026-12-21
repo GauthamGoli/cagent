@@ -1,5 +1,6 @@
 """Command line for trying CAgent on your own data.
 
+  cagent ui                                 # open the web page
   cagent compute facts.json                 # both regimes, with the trace
   cagent itr1 facts.json profile.json -o itr1.json
   cagent form16 form16.pdf                  # read a Form 16 with Claude (needs the llm extra)
@@ -77,6 +78,19 @@ def cmd_ais(a) -> int:
     return 0
 
 
+def cmd_ui(a) -> int:
+    import threading
+    import webbrowser
+
+    import uvicorn
+
+    url = f"http://127.0.0.1:{a.port}/"
+    threading.Timer(1.0, lambda: webbrowser.open(url)).start()
+    print(f"CAgent is running at {url} (Ctrl+C to stop)")
+    uvicorn.run("cagent.api.app:app", host="127.0.0.1", port=a.port, log_level="warning")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="cagent")
     sub = p.add_subparsers(required=True)
@@ -103,6 +117,10 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument("facts")
     r.add_argument("ais")
     r.set_defaults(fn=cmd_ais)
+
+    u = sub.add_parser("ui", help="Open the web page in your browser")
+    u.add_argument("--port", type=int, default=8000)
+    u.set_defaults(fn=cmd_ui)
 
     a = p.parse_args(argv)
     return a.fn(a)

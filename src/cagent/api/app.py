@@ -1,6 +1,9 @@
 """HTTP API. Phase 1 exposes a stateless compute endpoint and run persistence."""
 
+from pathlib import Path
+
 from fastapi import Depends, FastAPI, HTTPException
+from fastapi.responses import HTMLResponse
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
@@ -39,6 +42,10 @@ def create_app(session_factory=None) -> FastAPI:
             raise HTTPException(503, "Database not configured")
         with session_factory() as s:
             yield s
+
+    @app.get("/", response_class=HTMLResponse)
+    def ui():
+        return (Path(__file__).parent.parent / "web" / "index.html").read_text()
 
     @app.get("/health")
     def health():

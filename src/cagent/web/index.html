@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<link rel="icon" href="data:,">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CAgent · Income tax</title>
+<style>
+  :root {
+    --bg: #f7f7f5; --card: #fff; --ink: #1d1d1b; --muted: #6b6b66; --line: #e4e3de;
+    --accent: #1f5fbf; --good: #1e7d4f; --bad: #b3261e; --warn: #8a5a00;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--ink); }
+  header { padding: 16px 24px; border-bottom: 1px solid var(--line); background: var(--card); display: flex; align-items: baseline; gap: 16px; }
+  header h1 { font-size: 18px; margin: 0; }
+  header span { color: var(--muted); }
+  main { display: grid; grid-template-columns: minmax(380px, 520px) 1fr; gap: 24px; padding: 24px; align-items: start; }
+  @media (max-width: 980px) { main { grid-template-columns: 1fr; } }
+  details { background: var(--card); border: 1px solid var(--line); border-radius: 8px; margin-bottom: 12px; }
+  summary { padding: 12px 16px; font-weight: 600; cursor: pointer; }
+  .fields { padding: 4px 16px 16px; display: grid; grid-template-columns: 1fr 1fr; gap: 10px 12px; }
+  .fields .full { grid-column: 1 / -1; }
+  label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); }
+  input, select { font: inherit; padding: 7px 9px; border: 1px solid var(--line); border-radius: 6px; background: #fff; color: var(--ink); }
+  input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; padding: 12px 36px 12px 12px; border: 1px solid var(--line); border-radius: 6px; position: relative; }
+  .rows { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 8px; }
+  button { font: inherit; border: 1px solid var(--line); background: #fff; border-radius: 6px; padding: 7px 12px; cursor: pointer; }
+  button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+  button.link { border: none; background: none; color: var(--accent); padding: 4px 0; text-align: left; }
+  button.x { position: absolute; top: 6px; right: 6px; border: none; padding: 4px 8px; color: var(--muted); }
+  .actions { display: flex; gap: 8px; flex-wrap: wrap; margin: 4px 0 16px; }
+  .hint { font-size: 12px; color: var(--muted); grid-column: 1 / -1; margin: 0; }
+  .cards { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 16px; }
+  .card.best { border: 2px solid var(--good); }
+  .card h2 { margin: 0 0 4px; font-size: 15px; display: flex; justify-content: space-between; }
+  .badge { font-size: 11px; font-weight: 600; color: var(--good); background: #e6f4ec; border-radius: 10px; padding: 2px 8px; }
+  .big { font-size: 26px; font-weight: 600; margin: 8px 0 2px; }
+  .sub { color: var(--muted); font-size: 12px; }
+  table { width: 100%; border-collapse: collapse; margin-top: 12px; }
+  td { padding: 5px 0; border-top: 1px solid var(--line); }
+  td.n { text-align: right; font-variant-numeric: tabular-nums; }
+  .panel { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 16px; margin-top: 16px; }
+  .panel h3 { margin: 0 0 8px; font-size: 14px; }
+  .msg { padding: 8px 12px; border-radius: 6px; margin: 6px 0; font-size: 13px; }
+  .msg.err { background: #fbe9e7; color: var(--bad); }
+  .msg.warn { background: #fff4e0; color: var(--warn); }
+  .msg.ok { background: #e6f4ec; color: var(--good); }
+  .trace td { font-size: 12px; vertical-align: top; }
+  .trace .rules { color: var(--muted); font-size: 11px; }
+  .empty { color: var(--muted); padding: 40px; text-align: center; background: var(--card); border: 1px dashed var(--line); border-radius: 8px; }
+</style>
+</head>
+<body>
+<header><h1>CAgent</h1><span>Income tax, AY 2026-27 (FY 2025-26). Runs on your computer; nothing is sent anywhere else.</span></header>
+<main>
+<form id="f" autocomplete="off">
+  <div class="actions">
+    <button type="button" class="primary" id="calc">Calculate</button>
+    <button type="button" id="itr">Download ITR-1 JSON</button>
+    <button type="button" id="save">Save inputs</button>
+    <button type="button" id="load_btn">Load inputs</button>
+    <input type="file" id="load" accept=".json" hidden>
+  </div>
+
+  <details open><summary>You</summary><div class="fields">
+    <label>Date of birth<input type="date" data-k="date_of_birth" required value="1990-01-01"></label>
+    <label>Residential status<select data-k="residential_status"><option value="resident">Resident</option><option value="rnor">Resident, not ordinarily resident</option><option value="non_resident">Non-resident</option></select></label>
+    <label>Filing date (blank = on time)<input type="date" data-k="filing_date"></label>
+  </div></details>
+
+  <details open><summary>Salary</summary><div class="fields">
+    <label>Gross salary (Form 16, 17(1)+(2)+(3))<input data-k="salary.gross_salary" inputmode="numeric"></label>
+    <label>Basic pay + DA<input data-k="salary.basic_plus_da" inputmode="numeric"></label>
+    <label>Perquisites 17(2)<input data-k="salary.perquisites" inputmode="numeric"></label>
+    <label>Professional tax<input data-k="salary.professional_tax" inputmode="numeric"></label>
+    <label>HRA received<input data-k="salary.hra_received" inputmode="numeric"></label>
+    <label>Rent paid in the year<input data-k="salary.rent_paid" inputmode="numeric"></label>
+    <label>City you rent in<input data-k="salary.rented_city" placeholder="e.g. Bengaluru"></label>
+    <label>Employer NPS (80CCD(2))<input data-k="salary.employer_nps" inputmode="numeric"></label>
+    <p class="hint">HRA and other exemptions apply only in the old regime.</p>
+  </div></details>
+
+  <details><summary>House property</summary><div class="fields">
+    <label class="full" style="flex-direction:row;align-items:center;gap:8px"><input type="checkbox" id="hp_on"> I own a house property</label>
+    <label>Use<select data-hp="use"><option value="self_occupied">Self-occupied</option><option value="let_out">Let out</option></select></label>
+    <label>Rent received<input data-hp="rent_received" inputmode="numeric"></label>
+    <label>Municipal taxes paid<input data-hp="municipal_taxes_paid" inputmode="numeric"></label>
+    <label>Home loan interest<input data-hp="interest_on_loan" inputmode="numeric"></label>
+    <label class="full">Address<input data-hp="address"></label>
+    <label>City<input data-hp="city"></label>
+    <label>State code<input data-hp="state_code" placeholder="15 = Karnataka"></label>
+  </div></details>
+
+  <details><summary>Other income</summary><div class="fields">
+    <label>Savings account interest<input data-k="other_sources.savings_interest" inputmode="numeric"></label>
+    <label>FD / deposit interest<input data-k="other_sources.deposit_interest" inputmode="numeric"></label>
+    <label>Dividends<input data-k="other_sources.dividends" inputmode="numeric"></label>
+    <label>Family pension<input data-k="other_sources.family_pension" inputmode="numeric"></label>
+    <label>Any other income<input data-k="other_sources.other" inputmode="numeric"></label>
+  </div></details>
+
+  <details><summary>Capital gains</summary><div class="fields">
+    <label>Equity STCG (111A)<input data-k="capital_gains.stcg_111a" inputmode="numeric"></label>
+    <label>Equity LTCG (112A)<input data-k="capital_gains.ltcg_112a" inputmode="numeric"></label>
+    <label>112A sale value<input data-k="capital_gains.ltcg_112a_sale_value" inputmode="numeric"></label>
+    <label>112A cost<input data-k="capital_gains.ltcg_112a_cost" inputmode="numeric"></label>
+    <label>Other STCG (slab rate)<input data-k="capital_gains.stcg_other" inputmode="numeric"></label>
+    <label>Other LTCG (112)<input data-k="capital_gains.ltcg_112" inputmode="numeric"></label>
+    <p class="hint">Net gains for the year. Only 112A gains up to 1.25 lakh fit in ITR-1.</p>
+  </div></details>
+
+  <details><summary>Deductions (old regime)</summary><div class="fields">
+    <label>80C (PF, PPF, ELSS, LIC...)<input data-k="deductions.sec_80c" inputmode="numeric"></label>
+    <label>80CCD(1B) extra NPS<input data-k="deductions.sec_80ccd_1b" inputmode="numeric"></label>
+    <label>Health insurance, self/family<input data-k="deductions.health_premium_self_family" inputmode="numeric"></label>
+    <label>Health insurance, parents<input data-k="deductions.health_premium_parents" inputmode="numeric"></label>
+    <label class="full" style="flex-direction:row;align-items:center;gap:8px"><input type="checkbox" data-k="deductions.parents_senior"> Parents are senior citizens</label>
+  </div></details>
+
+  <details open><summary>Taxes already paid</summary><div class="fields">
+    <div class="rows" id="emp_rows"></div>
+    <button type="button" class="link" id="add_emp">+ Add employer (TDS on salary)</button>
+    <div class="rows" id="tds_rows"></div>
+    <button type="button" class="link" id="add_tds">+ Add other TDS (bank interest etc.)</button>
+    <div class="rows" id="chal_rows"></div>
+    <button type="button" class="link" id="add_chal">+ Add advance or self-assessment tax challan</button>
+  </div></details>
+
+  <details><summary>Return details (for ITR-1 JSON)</summary><div class="fields">
+    <label>PAN<input data-p="pan" style="text-transform:uppercase"></label>
+    <label>Aadhaar (optional)<input data-p="aadhaar"></label>
+    <label>First name<input data-p="first_name"></label>
+    <label>Last name<input data-p="last_name"></label>
+    <label class="full">Father's name<input data-p="father_name"></label>
+    <label>Employer category<select data-p="employer_category"><option value="OTH">Private / others</option><option value="CGOV">Central Govt</option><option value="SGOV">State Govt</option><option value="PSU">PSU</option><option value="NA">Not applicable</option></select></label>
+    <label>Flat / door<input data-p="address.flat_door"></label>
+    <label>Area / locality<input data-p="address.area"></label>
+    <label>City<input data-p="address.city"></label>
+    <label>State code<input data-p="address.state_code" placeholder="15 = Karnataka"></label>
+    <label>PIN<input data-p="address.pin_code" inputmode="numeric"></label>
+    <label>Mobile<input data-p="address.mobile" inputmode="numeric"></label>
+    <label>Email<input data-p="address.email" type="email"></label>
+    <label>Bank IFSC<input data-p="bank.ifsc" style="text-transform:uppercase"></label>
+    <label>Bank name<input data-p="bank.bank_name"></label>
+    <label>Account number<input data-p="bank.account_no"></label>
+    <label>Place of verification<input data-p="place"></label>
+    <label>Regime to file<select id="regime"><option value="">Cheaper one</option><option value="new">New</option><option value="old">Old</option></select></label>
+  </div></details>
+</form>
+
+<section id="out"><div class="empty">Fill in what applies and press Calculate.</div></section>
+</main>
+
+<script>
+const $ = (s, el = document) => el.querySelector(s);
+const inr = v => "₹" + Number(v).toLocaleString("en-IN");
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]));
+
+function setPath(obj, path, val) {
+  const ks = path.split("."); let o = obj;
+  ks.slice(0, -1).forEach(k => o = (o[k] ??= {}));
+  o[ks.at(-1)] = val;
+}
+function getPath(obj, path) { return path.split(".").reduce((o, k) => o?.[k], obj); }
+const num = v => (v ?? "").toString().replace(/[,\s₹]/g, "");
+
+function rowEl(kind, data = {}) {
+  const r = document.createElement("div"); r.className = "row"; r.dataset.kind = kind;
+  const f = {
+    emp: [["tan", "Employer TAN"], ["name", "Employer name"], ["income_chargeable", "Taxable salary"], ["tds", "TDS"]],
+    tds: [["tan", "Deductor TAN"], ["name", "Deductor name"], ["amount_paid", "Amount paid"], ["tds", "TDS"]],
+    chal: [["type", "Type"], ["date", "Date paid"], ["amount", "Amount"], ["bsr_code", "BSR code"]],
+  }[kind];
+  r.innerHTML = f.map(([k, l]) => {
+    if (k === "type") return `<label>${l}<select data-r="type"><option value="advance">Advance</option><option value="sa">Self-assessment</option></select></label>`;
+    if (k === "date") return `<label>${l}<input type="date" data-r="date"></label>`;
+    return `<label>${l}<input data-r="${k}"></label>`;
+  }).join("") + `<button type="button" class="x" title="Remove">✕</button>`;
+  if (kind === "tds") r.insertAdjacentHTML("beforeend", `<label>TDS section code<input data-r="section" value="94A" title="ITR code: 94A = 194A interest, 193, 194 dividends, 94J-B professional fees"></label>`);
+  if (kind === "chal") r.insertAdjacentHTML("beforeend", `<label>Challan serial<input data-r="challan_serial"></label>`);
+  for (const [k, v] of Object.entries(data)) { const i = $(`[data-r="${k}"]`, r); if (i) i.value = v; }
+  $(".x", r).onclick = () => r.remove();
+  $({emp: "#emp_rows", tds: "#tds_rows", chal: "#chal_rows"}[kind]).append(r);
+}
+$("#add_emp").onclick = () => rowEl("emp");
+$("#add_tds").onclick = () => rowEl("tds");
+$("#add_chal").onclick = () => rowEl("chal");
+
+function rows(kind) {
+  return [...document.querySelectorAll(`.row[data-kind="${kind}"]`)].map(r =>
+    Object.fromEntries([...r.querySelectorAll("[data-r]")].map(i => [i.dataset.r, i.value.trim()])));
+}
+
+function collectFacts() {
+  const facts = {};
+  document.querySelectorAll("[data-k]").forEach(i => {
+    if (i.type === "checkbox") { if (i.checked) setPath(facts, i.dataset.k, true); return; }
+    const v = i.value.trim(); if (!v) return;
+    setPath(facts, i.dataset.k, i.inputMode === "numeric" ? num(v) : v);
+  });
+  if ($("#hp_on").checked) {
+    const hp = {};
+    document.querySelectorAll("[data-hp]").forEach(i => { const v = i.value.trim(); if (v) hp[i.dataset.hp] = i.inputMode === "numeric" ? num(v) : v; });
+    facts.house_properties = [hp];
+  }
+  const fy = 2025;
+  facts.tax_paid = {
+    salary_tds: rows("emp").filter(r => r.tds).map(r => ({employer: {tan: r.tan.toUpperCase(), name: r.name || "Employer"}, income_chargeable: num(r.income_chargeable) || "0", tds: num(r.tds)})),
+    other_tds: rows("tds").filter(r => r.tds).map(r => ({deductor: {tan: r.tan.toUpperCase(), name: r.name || "Deductor"}, section: r.section || "94A", amount_paid: num(r.amount_paid) || "0", tds: num(r.tds), deducted_year: fy})),
+    advance_tax: [], self_assessment_tax: [],
+  };
+  rows("chal").filter(r => r.amount && r.date).forEach(r => {
+    const c = {date: r.date, amount: num(r.amount)};
+    if (r.bsr_code) c.bsr_code = r.bsr_code; if (r.challan_serial) c.challan_serial = Number(r.challan_serial);
+    (r.type === "sa" ? facts.tax_paid.self_assessment_tax : facts.tax_paid.advance_tax).push(c);
+  });
+  return facts;
+}
+
+function collectProfile() {
+  const p = {address: {}, bank: {}};
+  document.querySelectorAll("[data-p]").forEach(i => { const v = i.value.trim(); if (v) setPath(p, i.dataset.p, v); });
+  if (p.pan) p.pan = p.pan.toUpperCase();
+  if (p.address.pin_code) p.address.pin_code = Number(p.address.pin_code);
+  if (p.address.mobile) p.address.mobile = Number(p.address.mobile);
+  p.bank_accounts = p.bank.ifsc ? [{...p.bank, ifsc: p.bank.ifsc.toUpperCase()}] : [];
+  delete p.bank;
+  return p;
+}
+
+async function post(url, body) {
+  const r = await fetch(url, {method: "POST", headers: {"content-type": "application/json"}, body: JSON.stringify(body)});
+  const data = await r.json();
+  if (!r.ok) throw new Error(Array.isArray(data.detail) ? data.detail.map(d => `${d.loc.slice(1).join(" › ")}: ${d.msg}`).join("\n") : (data.detail || r.statusText));
+  return data;
+}
+
+const LINES = [
+  ["income.salary", "Salary income"], ["income.house_property", "House property"], ["income.other_sources", "Other sources"],
+  ["gross_total_income", "Gross total income"], ["deductions.total", "Deductions"], ["total_income", "Taxable income"],
+  ["tax.on_total_income", "Tax"], ["tax.rebate_87a", "Rebate 87A"], ["tax.surcharge", "Surcharge"], ["tax.cess", "Cess"],
+  ["total_tax_liability", "Total tax"], ["interest.total", "Interest and late fee"], ["tax.credits", "Already paid"],
+];
+
+function regimeCard(name, r, best) {
+  const v = Object.fromEntries(r.trace.map(s => [s.key, s.value]));
+  const net = Number(r.net_payable);
+  return `<div class="card ${best ? "best" : ""}">
+    <h2>${name} regime ${best ? '<span class="badge">Lower tax</span>' : ""}</h2>
+    <div class="big" style="color:${net > 0 ? "var(--bad)" : "var(--good)"}">${inr(Math.abs(net))}</div>
+    <div class="sub">${net > 0 ? "still to pay" : net < 0 ? "refund due" : "nothing to pay"}</div>
+    <table>${LINES.filter(([k]) => v[k] !== undefined && (Number(v[k]) !== 0 || ["total_income", "total_tax_liability"].includes(k)))
+      .map(([k, l]) => `<tr><td>${l}</td><td class="n">${inr(v[k])}</td></tr>`).join("")}</table>
+  </div>`;
+}
+
+function traceTable(r) {
+  return `<table class="trace">${r.trace.map(s => `<tr><td>${esc(s.explanation)}<div class="rules">${esc(s.key)}${s.rules.length ? " · " + esc(s.rules.join(", ")) : ""}</div></td><td class="n">${inr(s.value)}</td></tr>`).join("")}</table>`;
+}
+
+async function calculate() {
+  const out = $("#out");
+  try {
+    const d = await post("/compute/individual", {fy_start_year: 2025, facts: collectFacts()});
+    const rec = d.recommended_regime;
+    const diff = Math.abs(Number(d.old.total_tax_liability) - Number(d.new.total_tax_liability));
+    out.innerHTML = `
+      <div class="cards">${regimeCard("New", d.new, rec === "new")}${regimeCard("Old", d.old, rec === "old")}</div>
+      <div class="panel">
+        <div class="msg ok">The ${rec} regime saves ${inr(diff)} in tax.</div>
+        ${d.itr1_eligible ? '<div class="msg ok">You can file ITR-1.</div>' : d.itr1_issues.map(i => `<div class="msg warn">ITR-1 not possible: ${esc(i)}</div>`).join("")}
+      </div>
+      <div class="panel"><h3>How each figure was worked out</h3>
+        <select id="tr"><option value="new">New regime</option><option value="old">Old regime</option></select>
+        <div id="trace">${traceTable(d[rec === "old" ? "old" : "new"])}</div>
+      </div>`;
+    $("#tr").value = rec;
+    $("#tr").onchange = e => $("#trace").innerHTML = traceTable(d[e.target.value]);
+  } catch (e) {
+    out.innerHTML = `<div class="msg err" style="white-space:pre-line">${esc(e.message)}</div>`;
+  }
+}
+
+async function downloadItr() {
+  const out = $("#out");
+  try {
+    const d = await post("/returns/itr1", {facts: collectFacts(), profile: collectProfile(), regime: $("#regime").value || null});
+    const msgs = d.schema_errors.map(e => `<div class="msg err">${esc(e)}</div>`).join("") + d.warnings.map(w => `<div class="msg warn">${esc(w)}</div>`).join("");
+    out.insertAdjacentHTML("afterbegin", `<div class="panel"><h3>ITR-1 (${esc(d.regime)} regime)</h3>${d.valid ? '<div class="msg ok">Matches the official schema. Downloaded.</div>' : '<div class="msg err">Does not match the schema yet. Fix the items below.</div>'}${msgs}</div>`);
+    if (d.valid) {
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob([JSON.stringify(d.itr, null, 2)], {type: "application/json"}));
+      a.download = "ITR1_AY2026-27.json"; a.click();
+    }
+  } catch (e) {
+    out.insertAdjacentHTML("afterbegin", `<div class="msg err" style="white-space:pre-line">Fill in "Return details" first.\n${esc(e.message)}</div>`);
+  }
+}
+
+function snapshot() {
+  const fields = {};
+  document.querySelectorAll("[data-k],[data-hp],[data-p],#hp_on,#regime").forEach(i => {
+    const key = i.dataset.k ? "k:" + i.dataset.k : i.dataset.hp ? "hp:" + i.dataset.hp : i.dataset.p ? "p:" + i.dataset.p : "id:" + i.id;
+    fields[key] = i.type === "checkbox" ? i.checked : i.value;
+  });
+  return {fields, emp: rows("emp"), tds: rows("tds"), chal: rows("chal")};
+}
+function restore(s) {
+  document.querySelectorAll("[data-k],[data-hp],[data-p],#hp_on,#regime").forEach(i => {
+    const key = i.dataset.k ? "k:" + i.dataset.k : i.dataset.hp ? "hp:" + i.dataset.hp : i.dataset.p ? "p:" + i.dataset.p : "id:" + i.id;
+    if (!(key in s.fields)) return;
+    if (i.type === "checkbox") i.checked = s.fields[key]; else i.value = s.fields[key];
+  });
+  document.querySelectorAll(".row").forEach(r => r.remove());
+  (s.emp || []).forEach(r => rowEl("emp", r)); (s.tds || []).forEach(r => rowEl("tds", r)); (s.chal || []).forEach(r => rowEl("chal", r));
+  if (!document.querySelector('.row[data-kind="emp"]')) rowEl("emp");
+}
+
+$("#load_btn").onclick = () => $("#load").click();
+$("#calc").onclick = calculate;
+$("#itr").onclick = downloadItr;
+$("#save").onclick = () => {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(snapshot(), null, 2)], {type: "application/json"}));
+  a.download = "cagent-inputs.json"; a.click();
+};
+$("#load").onchange = async e => { const f = e.target.files[0]; if (f) { restore(JSON.parse(await f.text())); calculate(); } };
+document.addEventListener("input", () => localStorage.setItem("cagent", JSON.stringify(snapshot())));
+const saved = localStorage.getItem("cagent");
+if (saved) restore(JSON.parse(saved)); else rowEl("emp");
+</script>
+</body>
+</html>
