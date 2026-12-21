@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>Your CA · CAgent</title>
+<style>
+  :root {
+    --bg: #f6f4ef; --paper: #fffdf8; --ink: #1f2420; --muted: #6b716c; --line: #e4e0d6;
+    --accent: #1f5d4a; --accent-soft: #e5efe9; --warn: #9a5b13; --warn-soft: #fbf1e3; --bad: #a33a2c; --good: #1f7a4d;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body { font: 15px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif; color: var(--ink); background: var(--bg); }
+  .app { display: grid; grid-template-columns: minmax(0, 1fr) 360px; height: 100vh; }
+  @media (max-width: 900px) { .app { grid-template-columns: 1fr; } aside { display: none; } }
+
+  /* conversation */
+  main { display: flex; flex-direction: column; min-height: 0; }
+  header { display: flex; align-items: center; gap: 12px; padding: 14px 28px; border-bottom: 1px solid var(--line); background: var(--paper); }
+  .avatar { width: 36px; height: 36px; border-radius: 50%; background: var(--accent); color: #fff; display: grid; place-items: center; font-weight: 600; font-size: 14px; flex: none; }
+  header .who b { display: block; font-size: 15px; }
+  header .who span { color: var(--muted); font-size: 13px; }
+  header .spacer { flex: 1; }
+  .ghost { background: none; border: 1px solid var(--line); border-radius: 8px; padding: 6px 12px; color: var(--muted); cursor: pointer; font: inherit; font-size: 13px; text-decoration: none; }
+  .ghost:hover { color: var(--ink); border-color: #cfc9bb; }
+
+  #log { flex: 1; overflow-y: auto; padding: 28px 28px 12px; }
+  .msg { display: flex; gap: 12px; max-width: 760px; margin: 0 auto 20px; }
+  .msg .avatar { width: 30px; height: 30px; font-size: 12px; margin-top: 2px; }
+  .msg .body { min-width: 0; flex: 1; }
+  .msg.user { justify-content: flex-end; }
+  .msg.user .body { flex: 0 1 auto; max-width: 80%; background: var(--accent); color: #fff; padding: 10px 14px; border-radius: 16px 16px 4px 16px; white-space: pre-wrap; }
+  .msg.ca .body { padding-top: 4px; }
+  .msg.ca .body p { margin: 0 0 10px; }
+  .msg.ca .body p:last-child { margin-bottom: 0; }
+  .msg.ca .body ul, .msg.ca .body ol { margin: 0 0 10px; padding-left: 22px; }
+  .msg.ca .body table { border-collapse: collapse; margin: 6px 0 12px; font-size: 14px; background: var(--paper); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+  .msg.ca .body th, .msg.ca .body td { padding: 6px 12px; border-bottom: 1px solid var(--line); text-align: left; }
+  .msg.ca .body td:not(:first-child), .msg.ca .body th:not(:first-child) { text-align: right; font-variant-numeric: tabular-nums; }
+  .msg.ca .body th { background: #f1eee6; font-weight: 600; }
+  .msg.ca .body code { background: #efece4; padding: 1px 5px; border-radius: 4px; font-size: 13px; }
+  .files { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
+  .chip { display: inline-flex; align-items: center; gap: 6px; background: rgba(255,255,255,.18); border-radius: 6px; padding: 2px 8px; font-size: 13px; }
+  .status { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); font-size: 13px; }
+  .dots::after { content: "…"; animation: blink 1.2s infinite; }
+  @keyframes blink { 50% { opacity: .2; } }
+  .err { color: var(--bad); }
+  .suggest { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+  .suggest button { background: var(--paper); border: 1px solid var(--line); border-radius: 18px; padding: 6px 14px; font: inherit; font-size: 14px; cursor: pointer; color: var(--accent); }
+  .suggest button:hover { border-color: var(--accent); }
+
+  /* composer */
+  .composer-wrap { padding: 8px 28px 22px; }
+  form.composer { max-width: 760px; margin: 0 auto; background: var(--paper); border: 1px solid var(--line); border-radius: 14px; padding: 10px 12px; box-shadow: 0 1px 2px rgba(0,0,0,.03); }
+  form.composer.drag { border-color: var(--accent); background: var(--accent-soft); }
+  .pending { display: flex; flex-wrap: wrap; gap: 6px; }
+  .pending:not(:empty) { margin-bottom: 8px; }
+  .pending .chip { background: var(--accent-soft); color: var(--accent); }
+  .pending .chip button { border: none; background: none; cursor: pointer; color: inherit; padding: 0; font-size: 14px; }
+  .row { display: flex; align-items: flex-end; gap: 8px; }
+  textarea { flex: 1; border: none; resize: none; font: inherit; background: transparent; outline: none; max-height: 180px; padding: 6px 4px; color: var(--ink); }
+  .icon { width: 36px; height: 36px; border-radius: 10px; border: none; display: grid; place-items: center; cursor: pointer; flex: none; }
+  .attach { background: none; color: var(--muted); }
+  .attach:hover { background: #f1eee6; color: var(--ink); }
+  .send { background: var(--accent); color: #fff; }
+  .send:disabled { opacity: .4; cursor: default; }
+  .hint { max-width: 760px; margin: 6px auto 0; color: var(--muted); font-size: 12px; text-align: center; }
+
+  /* the file */
+  aside { border-left: 1px solid var(--line); background: var(--paper); overflow-y: auto; padding: 22px 22px 30px; }
+  aside h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 0 0 4px; font-weight: 600; }
+  aside .sub { color: var(--muted); font-size: 13px; margin-bottom: 18px; }
+  .section { margin-bottom: 22px; }
+  .section h3 { font-size: 14px; margin: 0 0 8px; }
+  .kv { display: flex; justify-content: space-between; gap: 12px; font-size: 14px; padding: 4px 0; border-bottom: 1px dashed var(--line); }
+  .kv span:last-child { font-variant-numeric: tabular-nums; text-align: right; }
+  .empty { color: var(--muted); font-size: 14px; }
+  .regimes { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .regime { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
+  .regime.best { border-color: var(--accent); background: var(--accent-soft); }
+  .regime .name { font-size: 12px; color: var(--muted); display: flex; justify-content: space-between; }
+  .regime .best-tag { color: var(--accent); font-weight: 600; }
+  .regime .amt { font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; margin: 2px 0; }
+  .regime .what { font-size: 12px; color: var(--muted); }
+  .note { font-size: 13px; padding: 8px 10px; border-radius: 8px; margin-top: 10px; }
+  .note.ok { background: var(--accent-soft); color: var(--accent); }
+  .note.warn { background: var(--warn-soft); color: var(--warn); }
+  .download { display: block; text-align: center; background: var(--accent); color: #fff; border-radius: 10px; padding: 10px; text-decoration: none; font-weight: 600; }
+  .download.off { background: #e9e5db; color: var(--muted); pointer-events: none; font-weight: 500; }
+  .steps { list-style: none; padding: 0; margin: 0; font-size: 14px; }
+  .steps li { padding: 4px 0 4px 26px; position: relative; color: var(--muted); }
+  .steps li::before { content: ""; position: absolute; left: 4px; top: 9px; width: 12px; height: 12px; border-radius: 50%; border: 2px solid #cfc9bb; }
+  .steps li.done { color: var(--ink); }
+  .steps li.done::before { background: var(--accent); border-color: var(--accent); }
+</style>
+</head>
+<body>
+<div class="app">
+  <main>
+    <header>
+      <div class="avatar">CA</div>
+      <div class="who"><b>Your CA</b><span>Income tax return · FY 2025-26 (AY 2026-27)</span></div>
+      <div class="spacer"></div>
+      <a class="ghost" href="/form" title="Enter everything yourself on one page">Use the form instead</a>
+      <button class="ghost" id="newCase" type="button">Start over</button>
+    </header>
+    <div id="log"></div>
+    <div class="composer-wrap">
+      <form class="composer" id="composer">
+        <div class="pending" id="pending"></div>
+        <div class="row">
+          <button class="icon attach" type="button" id="attachBtn" title="Attach Form 16, AIS, payslips or statements">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
+          </button>
+          <input type="file" id="fileInput" multiple accept=".pdf,.png,.jpg,.jpeg,.webp,.csv,.txt,.json" hidden>
+          <textarea id="input" rows="1" placeholder="Message your CA, or drop your Form 16 here"></textarea>
+          <button class="icon send" id="sendBtn" type="submit" title="Send">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+          </button>
+        </div>
+      </form>
+      <div class="hint">Your documents stay on this computer and are sent only to Claude to read. Check the figures before you file.</div>
+    </div>
+  </main>
+
+  <aside>
+    <h2>Your file</h2>
+    <div class="sub">What I have so far. This updates as we talk.</div>
+
+    <div class="section">
+      <h3>Progress</h3>
+      <ul class="steps" id="steps"></ul>
+    </div>
+    <div class="section">
+      <h3>Tax this year</h3>
+      <div id="regimes"><div class="empty">I'll work this out once I know your income.</div></div>
+    </div>
+    <div class="section">
+      <h3>On file</h3>
+      <div id="facts"><div class="empty">Nothing yet.</div></div>
+    </div>
+    <div class="section">
+      <h3>Your return</h3>
+      <a id="download" class="download off" href="#">ITR-1 not ready yet</a>
+      <div class="note warn" id="itrNote" hidden></div>
+    </div>
+  </aside>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const log = $("log"), input = $("input"), pendingEl = $("pending"), sendBtn = $("sendBtn");
+let caseId = localStorage.getItem("cagent.case");
+let pending = [];
+let busy = false;
+
+// ---------- formatting ----------
+function esc(s) { return String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
+function inr(n) {
+  const v = Math.round(Math.abs(Number(n) || 0));
+  return "₹" + v.toLocaleString("en-IN");
+}
+function inline(s) {
+  return s.replace(/`([^`]+)`/g, "<code>$1</code>").replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>").replace(/(^|[^*])\*([^*\s][^*]*)\*/g, "$1<i>$2</i>");
+}
+// A small, safe markdown renderer: text is escaped first, then paragraphs, lists and tables.
+function md(src) {
+  const lines = esc(src).split("\n");
+  let html = "", i = 0;
+  while (i < lines.length) {
+    const l = lines[i];
+    if (/^\s*\|/.test(l)) {
+      const rows = [];
+      while (i < lines.length && /^\s*\|/.test(lines[i])) rows.push(lines[i++]);
+      const cells = (r) => r.trim().replace(/^\||\|$/g, "").split("|").map((c) => inline(c.trim()));
+      const body = rows.filter((r) => !/^\s*\|[\s:|-]+\|?\s*$/.test(r));
+      html += "<table>" + body.map((r, k) => "<tr>" + cells(r).map((c) => k === 0 ? `<th>${c}</th>` : `<td>${c}</td>`).join("") + "</tr>").join("") + "</table>";
+      continue;
+    }
+    if (/^\s*([-*•]|\d+\.)\s+/.test(l)) {
+      const ordered = /^\s*\d+\./.test(l);
+      const items = [];
+      while (i < lines.length && /^\s*([-*•]|\d+\.)\s+/.test(lines[i])) items.push(lines[i++].replace(/^\s*([-*•]|\d+\.)\s+/, ""));
+      html += (ordered ? "<ol>" : "<ul>") + items.map((t) => `<li>${inline(t)}</li>`).join("") + (ordered ? "</ol>" : "</ul>");
+      continue;
+    }
+    if (!l.trim()) { i++; continue; }
+    const para = [];
+    while (i < lines.length && lines[i].trim() && !/^\s*(\||[-*•]\s|\d+\.\s)/.test(lines[i])) para.push(lines[i++].replace(/^#+\s*/, ""));
+    html += `<p>${inline(para.join("<br>"))}</p>`;
+  }
+  return html;
+}
+
+// ---------- conversation ----------
+function scroll() { log.scrollTop = log.scrollHeight; }
+
+function addUser(text, files) {
+  const el = document.createElement("div");
+  el.className = "msg user";
+  const chips = (files || []).map((f) => `<span class="chip">📄 ${esc(f)}</span>`).join("");
+  el.innerHTML = `<div class="body">${chips ? `<div class="files">${chips}</div>` : ""}${esc(text || "")}</div>`;
+  log.appendChild(el); scroll();
+}
+
+function addCA(text) {
+  const el = document.createElement("div");
+  el.className = "msg ca";
+  el.innerHTML = `<div class="avatar">CA</div><div class="body"></div>`;
+  el.querySelector(".body").innerHTML = text ? md(text) : "";
+  log.appendChild(el); scroll();
+  return el.querySelector(".body");
+}
+
+function welcome() {
+  const body = addCA(
+    "Hello! I'll be handling your income tax return for FY 2025-26.\n\n" +
+    "The easiest way to begin is to send me your **Form 16** (the PDF your employer gives you). " +
+    "If you also have your **AIS** or **Form 26AS**, send that too and I'll check it against your salary and TDS.\n\n" +
+    "No Form 16 handy? That's fine. Tell me roughly what you earned and we'll start from there."
+  );
+  const s = document.createElement("div");
+  s.className = "suggest";
+  [["📎 Send my Form 16", () => $("fileInput").click()],
+   ["I don't have Form 16", () => send("I don't have my Form 16 with me. Can we start with my salary figures?")],
+   ["Old or new regime?", () => send("Which tax regime is better for me, old or new?")]]
+    .forEach(([label, fn]) => { const b = document.createElement("button"); b.type = "button"; b.textContent = label; b.onclick = fn; s.appendChild(b); });
+  body.appendChild(s);
+}
+
+// ---------- side panel ----------
+const LABELS = {
+  "salary.gross_salary": "Gross salary", "salary.hra_received": "HRA received", "salary.rent_paid": "Rent paid",
+  "salary.basic_plus_da": "Basic + DA", "salary.professional_tax": "Professional tax", "salary.employer_nps": "Employer NPS",
+  "deductions.sec_80c": "80C investments", "deductions.sec_80ccd_1b": "NPS 80CCD(1B)",
+  "deductions.health_premium_self_family": "Health insurance (self)", "deductions.health_premium_parents": "Health insurance (parents)",
+  "other_sources.savings_interest": "Savings interest", "other_sources.deposit_interest": "FD interest", "other_sources.dividends": "Dividends",
+  "capital_gains.stcg_111a": "Short-term gains (equity)", "capital_gains.ltcg_112a": "Long-term gains (equity)",
+};
+
+function renderPanel(p) {
+  if (!p) return;
+  const f = p.facts || {}, prof = p.profile || {}, s = p.summary;
+  const tds = ((f.tax_paid || {}).salary_tds || []).reduce((a, x) => a + Number(x.tds || 0), 0);
+  const employer = ((f.tax_paid || {}).salary_tds || [])[0];
+
+  // progress
+  const steps = [
+    ["Salary details", !!(f.salary && Number(f.salary.gross_salary))],
+    ["Personal details", !!f.date_of_birth],
+    ["Deductions and other income", !!(f.deductions || f.other_sources || f.house_properties)],
+    ["Tax worked out", !!s],
+    ["Return details", !!(prof.address && prof.bank_accounts)],
+    ["ITR-1 ready to upload", !!p.itr1_ready],
+  ];
+  $("steps").innerHTML = steps.map(([t, d]) => `<li class="${d ? "done" : ""}">${t}</li>`).join("");
+
+  // regimes
+  if (s) {
+    const card = (key, label) => {
+      const r = s[key], net = Number(r.net_payable), best = s.recommended_regime === key;
+      return `<div class="regime ${best ? "best" : ""}">
+        <div class="name"><span>${label}</span>${best ? '<span class="best-tag">Better</span>' : ""}</div>
+        <div class="amt" style="color:${net > 0 ? "var(--bad)" : "var(--good)"}">${inr(net)}</div>
+        <div class="what">${net > 0 ? "to pay" : net < 0 ? "refund" : "nothing due"} · tax ${inr(r.total_tax_liability)}</div>
+      </div>`;
+    };
+    let html = `<div class="regimes">${card("new", "New regime")}${card("old", "Old regime")}</div>`;
+    if (Number(s.saving_vs_other_regime) > 0)
+      html += `<div class="note ok">The ${s.recommended_regime} regime saves you ${inr(s.saving_vs_other_regime)}.</div>`;
+    if (!s.itr1_eligible)
+      html += `<div class="note warn">ITR-1 doesn't fit: ${esc(s.itr1_issues.join("; "))}</div>`;
+    $("regimes").innerHTML = html;
+  }
+
+  // facts on file
+  const rows = [];
+  if (f.date_of_birth) rows.push(["Date of birth", f.date_of_birth]);
+  if (employer) rows.push(["Employer", employer.employer && employer.employer.name]);
+  for (const [path, label] of Object.entries(LABELS)) {
+    const [a, b] = path.split(".");
+    const v = f[a] && f[a][b];
+    if (v && Number(v)) rows.push([label, inr(v)]);
+  }
+  if (f.salary && f.salary.rented_city) rows.push(["Rented in", f.salary.rented_city]);
+  if ((f.house_properties || []).length) rows.push(["House property", `${f.house_properties.length}`]);
+  if (tds) rows.push(["TDS on salary", inr(tds)]);
+  if (prof.pan || f.pan) rows.push(["PAN", prof.pan || f.pan]);
+  $("facts").innerHTML = rows.length
+    ? rows.map(([k, v]) => `<div class="kv"><span>${esc(k)}</span><span>${esc(v)}</span></div>`).join("")
+    : '<div class="empty">Nothing yet.</div>';
+
+  // return
+  const dl = $("download");
+  if (p.itr1_ready) { dl.className = "download"; dl.textContent = "⬇ Download ITR-1 JSON"; dl.href = `/cases/${caseId}/itr1.json`; }
+  else { dl.className = "download off"; dl.textContent = "ITR-1 not ready yet"; dl.removeAttribute("href"); }
+}
+
+// ---------- sending ----------
+function readFile(file) {
+  return new Promise((res, rej) => {
+    const r = new FileReader();
+    r.onload = () => res({ name: file.name, type: file.type, data: String(r.result).split(",")[1] });
+    r.onerror = rej;
+    r.readAsDataURL(file);
+  });
+}
+
+function renderPending() {
+  pendingEl.innerHTML = "";
+  pending.forEach((f, i) => {
+    const c = document.createElement("span");
+    c.className = "chip";
+    c.innerHTML = `📄 ${esc(f.name)} `;
+    const x = document.createElement("button"); x.type = "button"; x.textContent = "×"; x.title = "Remove";
+    x.onclick = () => { pending.splice(i, 1); renderPending(); };
+    c.appendChild(x); pendingEl.appendChild(c);
+  });
+}
+
+async function addFiles(list) {
+  for (const f of list) pending.push(await readFile(f));
+  renderPending();
+  input.focus();
+}
+
+async function ensureCase() {
+  if (caseId) return caseId;
+  const r = await fetch("/cases", { method: "POST" });
+  caseId = (await r.json()).id;
+  localStorage.setItem("cagent.case", caseId);
+  return caseId;
+}
+
+async function send(text) {
+  text = (text ?? input.value).trim();
+  if (busy || (!text && !pending.length)) return;
+  busy = true; sendBtn.disabled = true;
+  const files = pending; pending = []; renderPending();
+  input.value = ""; autosize();
+  document.querySelectorAll(".suggest").forEach((s) => s.remove());
+  addUser(text, files.map((f) => f.name));
+
+  const body = addCA("");
+  const status = document.createElement("div");
+  status.className = "status";
+  status.innerHTML = `<span class="dots">${files.length ? "Reading your documents" : "Thinking"}</span>`;
+  body.appendChild(status);
+  let acc = "";
+  const textEl = document.createElement("div");
+  body.insertBefore(textEl, status);
+
+  try {
+    await ensureCase();
+    const r = await fetch(`/cases/${caseId}/messages`, {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text, files }),
+    });
+    if (!r.ok) {
+      const e = await r.json().catch(() => ({}));
+      throw new Error(e.detail || `Request failed (${r.status})`);
+    }
+    const reader = r.body.getReader(), dec = new TextDecoder();
+    let buf = "";
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buf += dec.decode(value, { stream: true });
+      let nl;
+      while ((nl = buf.indexOf("\n")) >= 0) {
+        const line = buf.slice(0, nl); buf = buf.slice(nl + 1);
+        if (!line.trim()) continue;
+        const ev = JSON.parse(line);
+        if (ev.t === "text") { acc += ev.v; textEl.innerHTML = md(acc); }
+        else if (ev.t === "reset") { acc = ""; textEl.innerHTML = ""; }
+        else if (ev.t === "status") { status.innerHTML = `<span class="dots">${esc(ev.v)}</span>`; }
+        else if (ev.t === "case") renderPanel(ev.v);
+        else if (ev.t === "error") { acc += (acc ? "\n\n" : "") + ev.v; textEl.innerHTML = md(acc); textEl.classList.add("err"); }
+        scroll();
+      }
+    }
+  } catch (e) {
+    textEl.innerHTML = md(String(e.message || e)); textEl.classList.add("err");
+    if (files.length) { pending = files; renderPending(); }
+  } finally {
+    status.remove();
+    busy = false; sendBtn.disabled = false; input.focus(); scroll();
+  }
+}
+
+// ---------- wiring ----------
+function autosize() { input.style.height = "auto"; input.style.height = Math.min(input.scrollHeight, 180) + "px"; }
+input.addEventListener("input", autosize);
+input.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } });
+$("composer").addEventListener("submit", (e) => { e.preventDefault(); send(); });
+$("attachBtn").onclick = () => $("fileInput").click();
+$("fileInput").onchange = (e) => { addFiles(e.target.files); e.target.value = ""; };
+const comp = $("composer");
+["dragenter", "dragover"].forEach((t) => document.addEventListener(t, (e) => { e.preventDefault(); comp.classList.add("drag"); }));
+["dragleave", "drop"].forEach((t) => document.addEventListener(t, (e) => { e.preventDefault(); if (t === "drop" || !e.relatedTarget) comp.classList.remove("drag"); }));
+document.addEventListener("drop", (e) => { if (e.dataTransfer.files.length) addFiles(e.dataTransfer.files); });
+$("newCase").onclick = () => {
+  if (busy || !confirm("Start a new return? This conversation stays saved on this computer, but you'll begin a fresh file.")) return;
+  localStorage.removeItem("cagent.case"); caseId = null; log.innerHTML = "";
+  renderPanel({ facts: {}, profile: {}, summary: null, itr1_ready: false });
+  $("regimes").innerHTML = '<div class="empty">I\'ll work this out once I know your income.</div>';
+  welcome();
+};
+
+async function restore() {
+  renderPanel({ facts: {}, profile: {}, summary: null, itr1_ready: false });
+  if (caseId) {
+    const r = await fetch(`/cases/${caseId}`);
+    if (r.ok) {
+      const c = await r.json();
+      welcome();
+      document.querySelectorAll(".suggest").forEach((s) => s.remove());
+      c.transcript.forEach((m) => m.role === "user" ? addUser(m.text, m.files) : addCA(m.text));
+      if (!c.transcript.length) { log.innerHTML = ""; welcome(); }
+      renderPanel(c.panel);
+      return;
+    }
+    localStorage.removeItem("cagent.case"); caseId = null;
+  }
+  welcome();
+}
+restore();
+input.focus();
+</script>
+</body>
+</html>
