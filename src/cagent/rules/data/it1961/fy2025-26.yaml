@@ -1,0 +1,275 @@
+# Income-tax Act, 1961 parameters for FY 2025-26 (AY 2026-27), individuals.
+# Source: Finance Act, 2025. "reviewed: false" means not yet signed off by a CA reviewer.
+act: IT1961
+rules:
+  - id: slabs.old_regime
+    title: Slab rates, old regime, individuals
+    section: "First Schedule Part I"
+    versions:
+      - version: 1
+        effective_from: 2025-04-01
+        effective_to: 2026-03-31
+        source: Finance Act 2025, First Schedule
+        reviewed: false
+        params:
+          # upto: upper bound of the band in rupees (null = no limit); rate in percent
+          below_60:
+            - {upto: 250000, rate: 0}
+            - {upto: 500000, rate: 5}
+            - {upto: 1000000, rate: 20}
+            - {upto: null, rate: 30}
+          age_60_to_79:
+            - {upto: 300000, rate: 0}
+            - {upto: 500000, rate: 5}
+            - {upto: 1000000, rate: 20}
+            - {upto: null, rate: 30}
+          age_80_plus:
+            - {upto: 500000, rate: 0}
+            - {upto: 1000000, rate: 20}
+            - {upto: null, rate: 30}
+
+  - id: slabs.new_regime
+    title: Slab rates, new regime (default)
+    section: "115BAC(1A)"
+    versions:
+      - version: 1
+        effective_from: 2025-04-01
+        effective_to: 2026-03-31
+        source: Finance Act 2025, amending section 115BAC(1A)
+        reviewed: false
+        params:
+          bands:
+            - {upto: 400000, rate: 0}
+            - {upto: 800000, rate: 5}
+            - {upto: 1200000, rate: 10}
+            - {upto: 1600000, rate: 15}
+            - {upto: 2000000, rate: 20}
+            - {upto: 2400000, rate: 25}
+            - {upto: null, rate: 30}
+
+  - id: salary.standard_deduction
+    title: Standard deduction from salary
+    section: "16(ia)"
+    versions:
+      - version: 1
+        effective_from: 2025-04-01
+        effective_to: 2026-03-31
+        source: Sections 16(ia) and 115BAC(2)
+        reviewed: false
+        params: {old: 50000, new: 75000}
+
+  - id: salary.professional_tax
+    title: Deduction for tax on employment
+    section: "16(iii)"
+    versions:
+      - version: 1
+        effective_from: 2025-04-01
+        effective_to: 2026-03-31
+        source: Section 16(iii), Article 276(2) of the Constitution
+        reviewed: false
+        params: {cap: 2500, allowed_in_new: false}
+
+  - id: salary.hra_exemption
+    title: House rent allowance exemption
+    section: "10(13A)"
+    versions:
+      - version: 1
+        effective_from: 2025-04-01
+        effective_to: 2026-03-31
+        source: Section 10(13A) read with Rule 2A
+        reviewed: false
+        params:
+          metro_pct: 50
+          non_metro_pct: 40
+          rent_excess_pct: 10
+          metro_cities: [Delhi, Mumbai, Kolkata, Chennai]
+          allowed_in_new: false
+
+  - id: hp.standard_deduction
+    title: Standard deduction on house property
+    section: "24(a)"
+    versions:
+      - version: 1
+        effective_from: 2025-04-01
+        effective_to: 2026-03-31
+        source: Section 24(a)
+        reviewed: false
+        params: {pct: 30}
+
+  - id: hp.interest_self_occupied
+    title: Interest on borrowed capital, self-occupied property
+    section: "24(b)"
+    versions:
+      - version: 1
+        effective_from: 2025-04-01
+        effective_to: 2026-03-31
+        source: Section 24(b) second proviso; 115BAC(2)
+        reviewed: false
+        params: {cap_old: 200000, cap_new: 0}
+
+  - id: hp.loss_setoff
+    title: Set-off of house property loss against other heads
+    section: "71(3A)"
+    versions:
+      - version: 1
+        effective_from: 2025-04-01
+        effective_to: 2026-03-31
+        source: Section 71(3A); 115BAC(2)(ii)
+        reviewed: false
+        params: {cap_old: 200000, cap_new: 0}
+
+  - id: os.family_pension
+    title: Deduction from family pension
+    section: "57(iia)"
+    versions:
+      - version: 1
+        effective_from: 2025-04-01
+        effective_to: 2026-03-31
+        source: Section 57(iia)
+        reviewed: false
+        params: {fraction_denominator: 3, cap_old: 15000, cap_new: 25000}
+
+  - id: ded.80c
+    title: Aggregate cap for 80C, 80CCC and 80CCD(1)
+    section: "80CCE"
+    versions:
+      - version: 1
+        effective_from: 2025-04-01
+        effective_to: 2026-03-31
+        source: Section 80CCE
+        reviewed: false
+        params: {cap: 150000}
+
+  - id: ded.80ccd_1b
+    title: Additional NPS contribution
+    section: "80CCD(1B)"
+    versions:
+      - version: 1
+        effective_from: 2025-04-01
+        effective_to: 2026-03-31
+        source: Section 80CCD(1B)
+        reviewed: false
+        params: {cap: 50000}
+
+  - id: ded.80ccd_2
+    title: Employer NPS contribution
+    section: "80CCD(2)"
+    versions:
+      - version: 1
+        effective_from: 2025-04-01
+        effective_to: 2026-03-31
+        source: Section 80CCD(2); Finance (No. 2) Act 2024 for the new regime limit
+        reviewed: false
+        # Percent of salary (basic + DA). Allowed in both regimes.
+        params: {pct_old: 10, pct_new: 14}
+
+  - id: ded.80d
+    title: Health insurance premium and preventive check-up
+    section: "80D"
+    versions:
+      - version: 1
+        effective_from: 2025-04-01
+        effective_to: 2026-03-31
+        source: Section 80D
+        reviewed: false
+        params: {cap_self: 25000, cap_self_senior: 50000, cap_parents: 25000, cap_parents_senior: 50000}
+
+  - id: ded.80tta
+    title: Savings account interest (non-senior)
+    section: "80TTA"
+    versions:
+      - version: 1
+        effective_from: 2025-04-01
+        effective_to: 2026-03-31
+        source: Section 80TTA
+        reviewed: false
+        params: {cap: 10000}
+
+  - id: ded.80ttb
+    title: Deposit interest (senior citizens)
+    section: "80TTB"
+    versions:
+      - version: 1
+        effective_from: 2025-04-01
+        effective_to: 2026-03-31
+        source: Section 80TTB
+        reviewed: false
+        params: {cap: 50000}
+
+  - id: rebate.87a
+    title: Rebate for resident individuals
+    section: "87A"
+    versions:
+      - version: 1
+        effective_from: 2025-04-01
+        effective_to: 2026-03-31
+        source: Section 87A as amended by Finance Act 2025
+        reviewed: false
+        params:
+          old: {income_limit: 500000, max_rebate: 12500, marginal_relief: false}
+          new: {income_limit: 1200000, max_rebate: 60000, marginal_relief: true}
+
+  - id: surcharge.individual
+    title: Surcharge on income-tax, individuals
+    section: "First Schedule Part I"
+    versions:
+      - version: 1
+        effective_from: 2025-04-01
+        effective_to: 2026-03-31
+        source: Finance Act 2025, First Schedule
+        reviewed: false
+        params:
+          # above: income threshold; rate: percent of income-tax
+          old:
+            - {above: 5000000, rate: 10}
+            - {above: 10000000, rate: 15}
+            - {above: 20000000, rate: 25}
+            - {above: 50000000, rate: 37}
+          new:
+            - {above: 5000000, rate: 10}
+            - {above: 10000000, rate: 15}
+            - {above: 20000000, rate: 25}
+
+  - id: cess.health_education
+    title: Health and Education Cess
+    section: "Finance Act, s.2"
+    versions:
+      - version: 1
+        effective_from: 2025-04-01
+        effective_to: 2026-03-31
+        source: Finance Act 2025, section 2
+        reviewed: false
+        params: {rate: 4}
+
+  - id: rounding.total_income
+    title: Rounding of total income
+    section: "288A"
+    versions:
+      - version: 1
+        effective_from: 2025-04-01
+        effective_to: 2026-03-31
+        source: Section 288A
+        reviewed: false
+        params: {multiple: 10}
+
+  - id: rounding.tax
+    title: Rounding of tax payable or refundable
+    section: "288B"
+    versions:
+      - version: 1
+        effective_from: 2025-04-01
+        effective_to: 2026-03-31
+        source: Section 288B
+        reviewed: false
+        params: {multiple: 10}
+
+  - id: itr1.eligibility
+    title: ITR-1 (Sahaj) eligibility limits
+    section: "Rule 12"
+    versions:
+      - version: 1
+        effective_from: 2025-04-01
+        effective_to: 2026-03-31
+        source: Rule 12, Income-tax Rules 1962, as amended for AY 2026-27
+        reviewed: false
+        params: {max_total_income: 5000000, max_agricultural_income: 5000, max_house_properties: 1}
